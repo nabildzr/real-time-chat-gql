@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Real-Time Chat with Voice - GraphQL</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 800px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .status {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+
+        .status.connected {
+            color: #4ade80;
+        }
+
+        .status.disconnected {
+            color: #f87171;
+        }
+
+        /* Auth Screen */
+        .auth-screen {
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 400px;
+        }
+
+        .auth-screen.hidden {
+            display: none;
+        }
+
+        .auth-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .auth-tab {
+            padding: 12px 30px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #64748b;
+            transition: all 0.3s;
+        }
+
+        .auth-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .auth-form {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .auth-form.hidden {
+            display: none;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .error-message {
+            color: #ef4444;
+            font-size: 14px;
+            margin-top: 10px;
+            padding: 10px;
+            background: #fee2e2;
+            border-radius: 6px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* Chat Screen */
+        .chat-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .chat-screen.active {
+            display: flex;
+        }
+
+        .user-info {
+            padding: 15px 20px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .user-info .current-user {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .btn-logout {
+            padding: 8px 16px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+
+        .message {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.new {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .message-user {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        .message-content {
+            color: #334155;
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        .voice-message {
+            margin-top: 10px;
+        }
+
+        .voice-message audio {
+            width: 100%;
+            height: 40px;
+            border-radius: 20px;
+        }
+
+        .voice-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #8b5cf6;
+            color: white;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .input-section {
+            padding: 20px;
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            flex-shrink: 0;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: nowrap;
+        }
+
+        .input-group input {
+            flex: 1;
+            min-width: 0;
+            padding: 14px 18px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-send {
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .btn-send:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-voice {
+            padding: 14px 10px;
+            background: #8b5cf6;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+            min-width: 120px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .btn-voice:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(139, 92, 246, 0.4);
+        }
+
+        .btn-voice.recording {
+            background: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #94a3b8;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #94a3b8;
+        }
+
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            body {
+                padding: 0;
+            }
+
+            .container {
+                height: 100vh;
+                max-width: 100%;
+                border-radius: 0;
+            }
+
+            .header {
+                padding: 15px;
+            }
+
+            .header h1 {
+                font-size: 18px;
+            }
+
+            .input-section {
+                padding: 12px;
+                position: sticky;
+                top: 0;
+                z-index: 100;
+            }
+
+            .input-group {
+                gap: 8px;
+            }
+
+            .input-group input {
+                padding: 12px;
+                font-size: 14px;
+            }
+
+            .btn-send {
+                padding: 12px 20px;
+                font-size: 14px;
+            }
+
+            .btn-voice {
+                padding: 12px 8px;
+                font-size: 13px;
+                min-width: 100px;
+            }
+
+            .message {
+                padding: 12px;
+                margin-bottom: 12px;
+            }
+
+            .messages-container {
+                padding: 12px;
+            }
+
+            .auth-screen {
+                padding: 20px;
+            }
+        }
+
+        /* Fix untuk mobile keyboard */
+        @media (max-width: 768px) {
+            .container {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .messages-container {
+                flex: 1;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .input-section {
+                flex-shrink: 0;
+                background: white;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Titit Gede</h1>
+            <div class="status" id="status">
+                <span class="disconnected">● Not Connected</span>
+            </div>
+        </div>
+
+        <!-- Setup Screen - Simple User Selection -->
+        <div class="auth-screen" id="authScreen">
+            <h2 style="margin-bottom: 30px; color: #334155;">Select Your Account</h2>
+            
+            <form class="auth-form" id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Choose User</label>
+                    <select id="userSelect" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+                        <option value="">Loading users...</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn">Start Chat</button>
+                <div class="error-message" id="loginError"></div>
+            </form>
+
+            <div style="margin-top: 30px; padding: 20px; background: #f8fafc; border-radius: 12px; border-left: 4px solid #667eea;">
+                <p style="color: #64748b; font-size: 14px; margin-bottom: 10px;">
+                    <strong>Need a new account?</strong>
+                </p>
+                <button class="btn" onclick="showCreateUserDialog()" style="width: auto; padding: 10px 20px; font-size: 14px;">
+                    ➕ Create New User
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Screen -->
+        <div class="chat-screen" id="chatScreen">
+            <div class="user-info">
+                <div class="current-user" id="currentUserName">User</div>
+                <button class="btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <input 
+                        type="text" 
+                        id="messageInput" 
+                        placeholder="Type your message..."
+                        onkeypress="handleKeyPress(event)"
+                    >
+                    <button class="btn-voice" id="voiceBtn" onmousedown="startRecording()" onmouseup="stopRecording()" ontouchstart="startRecording()" ontouchend="stopRecording()">
+                        🎤 Hold
+                    </button>
+                    <button class="btn-send" onclick="sendTextMessage()">Send</button>
+                </div>
+            </div>
+
+            <div class="messages-container" id="messagesContainer">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <div>Loading messages...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Detect API URL from current location
+        const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const host = window.location.host;
+        const API_URL = `${protocol}//${host}/graphql`;
+        const WS_URL = `${wsProtocol}//${host}/graphql`;
+
+        console.log('Chat client initialized');
+        console.log('API URL:', API_URL);
+        console.log('WebSocket URL:', WS_URL);
+
+        let currentUser = null;
+        let ws = null;
+        let reconnectTimer = null;
+        let messageCallbacks = [];
+        let mediaRecorder = null;
+        let audioChunks = [];
+
+        // Load Users
+        async function loadUsers() {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: `
+                            query {
+                                users {
+                                    id
+                                    name
+                                    email
+                                }
+                            }
+                        `
+                    })
+                });
+
+                const { data } = await response.json();
+                const userSelect = document.getElementById('userSelect');
+                userSelect.innerHTML = '<option value="">Select a user...</option>';
+                
+                data.users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user.id;
+                    option.textContent = `${user.name} (${user.email})`;
+                    option.dataset.name = user.name;
+                    userSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading users:', error);
+                document.getElementById('userSelect').innerHTML = '<option value="">Error loading users</option>';
+            }
+        }
+
+        // Handle Login
+        function handleLogin(event) {
+            event.preventDefault();
+            const userSelect = document.getElementById('userSelect');
+            const selectedOption = userSelect.options[userSelect.selectedIndex];
+            
+            if (!userSelect.value) {
+                showError('loginError', 'Please select a user');
+                return;
+            }
+
+            currentUser = {
+                id: userSelect.value,
+                name: selectedOption.dataset.name
+            };
+
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('chatScreen').classList.add('active');
+            document.getElementById('currentUserName').textContent = currentUser.name;
+
+            initializeChat();
+        }
+
+        // Show Create User Dialog
+        function showCreateUserDialog() {
+            const name = prompt('Enter your name:');
+            if (!name) return;
+
+            const email = prompt('Enter your email:');
+            if (!email) return;
+
+            const ageStr = prompt('Enter your age:');
+            if (!ageStr) return;
+            const age = parseInt(ageStr);
+
+            const password = 'password123'; // Default password
+
+            createNewUser(name, email, password, age);
+        }
+
+        // Create New User
+        async function createNewUser(name, email, password, age) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: `
+                            mutation RegisterUser($name: String!, $email: String!, $password: String!, $age: Float!) {
+                                registerUser(name: $name, email: $email, password: $password, age: $age) {
+                                    id
+                                    name
+                                    email
+                                }
+                            }
+                        `,
+                        variables: { name, email, password, age }
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.errors) {
+                    alert('Error: ' + result.errors[0].message);
+                    return;
+                }
+
+                alert('User created successfully! Please select it from the list.');
+                loadUsers();
+            } catch (error) {
+                console.error('Error creating user:', error);
+                alert('Failed to create user. Please try again.');
+            }
+        }
+
+        // Handle Logout
+        function handleLogout() {
+            stopPolling();
+            currentUser = null;
+            lastMessageId = null;
+            document.getElementById('authScreen').classList.remove('hidden');
+            document.getElementById('chatScreen').classList.remove('active');
+            document.getElementById('messagesContainer').innerHTML = '<div class="loading"><div class="spinner"></div><div>Loading messages...</div></div>';
+            updateStatus(false);
+        }
+
+        // Show Error
+        function showError(elementId, message) {
+            const errorElement = document.getElementById(elementId);
+            errorElement.textContent = message;
+            errorElement.classList.add('show');
+            setTimeout(() => {
+                errorElement.classList.remove('show');
+            }, 5000);
+        }
+
+        // Initialize Chat
+        async function initializeChat() {
+            const messages = await loadMessages();
+            // Set last message ID to prevent duplicate on first poll
+            if (messages && messages.length > 0) {
+                lastMessageId = messages[messages.length - 1].id;
+            }
+            setupSubscription();
+        }
+
+        // Load Messages
+        async function loadMessages() {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: `
+                            query {
+                                messages {
+                                    id
+                                    content
+                                    isVoice
+                                    voiceData
+                                    createdAt
+                                    user {
+                                        name
+                                    }
+                                }
+                            }
+                        `
+                    })
+                });
+
+                const { data } = await response.json();
+                displayMessages(data.messages);
+                return data.messages;
+            } catch (error) {
+                console.error('Error loading messages:', error);
+                document.getElementById('messagesContainer').innerHTML = 
+                    '<div class="empty-state"><p>Error loading messages</p></div>';
+                return [];
+            }
+        }
+
+        // Display Messages
+        function displayMessages(messages) {
+            const container = document.getElementById('messagesContainer');
+            
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <p>No messages yet. Start the conversation!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Reverse order: newest first (top)
+            const reversedMessages = [...messages].reverse();
+            container.innerHTML = reversedMessages.map(msg => createMessageHTML(msg, false)).join('');
+            container.scrollTop = 0; // Scroll to top to show newest
+        }
+
+        // Create Message HTML
+        function createMessageHTML(message, isNew) {
+            const time = new Date(message.createdAt).toLocaleTimeString();
+            const voiceHTML = message.isVoice && message.voiceData 
+                ? `
+                    <div class="voice-badge">🎤 Voice Message</div>
+                    <div class="voice-message">
+                        <audio controls src="${message.voiceData}"></audio>
+                    </div>
+                ` 
+                : '';
+            
+            return `
+                <div class="message ${isNew ? 'new' : ''}">
+                    <div class="message-header">
+                        <span class="message-user">${message.user.name}</span>
+                        <span class="message-time">${time}</span>
+                    </div>
+                    ${voiceHTML}
+                    ${!message.isVoice ? `<div class="message-content">${escapeHtml(message.content)}</div>` : ''}
+                </div>
+            `;
+        }
+
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Setup WebSocket Subscription with Native WebSocket
+        function setupSubscription() {
+            console.log('Setting up WebSocket connection to:', WS_URL);
+            
+            try {
+                // Use polling as fallback for real-time updates
+                // Start polling for new messages
+                startPolling();
+                updateStatus(true);
+                
+                console.log('✅ Using polling for real-time updates (every 2 seconds)');
+            } catch (error) {
+                console.error('Error setting up updates:', error);
+                updateStatus(false);
+            }
+        }
+
+        let pollingInterval = null;
+        let lastMessageId = null;
+
+        // Polling for new messages
+        function startPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+            }
+
+            pollingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            query: `
+                                query {
+                                    messages {
+                                        id
+                                        content
+                                        isVoice
+                                        voiceData
+                                        createdAt
+                                        user {
+                                            name
+                                        }
+                                    }
+                                }
+                            `
+                        })
+                    });
+
+                    const { data } = await response.json();
+                    
+                    if (data && data.messages && data.messages.length > 0) {
+                        const latestMessage = data.messages[data.messages.length - 1];
+                        
+                        // Check if there's a new message
+                        if (lastMessageId !== latestMessage.id) {
+                            // Only add if we have a previous message (not initial load)
+                            if (lastMessageId !== null) {
+                                addNewMessage(latestMessage);
+                            }
+                            lastMessageId = latestMessage.id;
+                        }
+                    }
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 2000); // Poll every 2 seconds
+        }
+
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+            }
+        }
+
+        // Add New Message
+        function addNewMessage(message) {
+            const container = document.getElementById('messagesContainer');
+            
+            // Remove empty state if present
+            const emptyState = container.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const messageHTML = createMessageHTML(message, true);
+            // Insert at the beginning (top) instead of end
+            container.insertAdjacentHTML('afterbegin', messageHTML);
+            container.scrollTop = 0; // Scroll to top to show new message
+
+            // Remove 'new' class after animation
+            setTimeout(() => {
+                const newMessages = container.querySelectorAll('.message.new');
+                newMessages.forEach(msg => msg.classList.remove('new'));
+            }, 3000);
+        }
+
+        // Send Text Message
+        async function sendTextMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+
+            if (!content || !currentUser) return;
+
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: `
+                            mutation SendMessage($input: SendMessageInput!) {
+                                sendMessage(input: $input) {
+                                    id
+                                }
+                            }
+                        `,
+                        variables: {
+                            input: {
+                                content: content,
+                                userId: currentUser.id,
+                                isVoice: false
+                            }
+                        }
+                    })
+                });
+
+                input.value = '';
+            } catch (error) {
+                console.error('Error sending message:', error);
+                alert('Failed to send message');
+            }
+        }
+
+        // Voice Recording
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.addEventListener('dataavailable', event => {
+                    audioChunks.push(event.data);
+                });
+
+                mediaRecorder.addEventListener('stop', async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    await sendVoiceMessage(audioBlob);
+                    
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                });
+
+                mediaRecorder.start();
+                document.getElementById('voiceBtn').classList.add('recording');
+                document.getElementById('voiceBtn').textContent = '🔴 Recording...';
+            } catch (error) {
+                console.error('Error accessing microphone:', error);
+                alert('Could not access microphone. Please allow microphone permission.');
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                document.getElementById('voiceBtn').classList.remove('recording');
+                document.getElementById('voiceBtn').textContent = '🎤 Hold to Record';
+            }
+        }
+
+        // Send Voice Message
+        async function sendVoiceMessage(audioBlob) {
+            if (!currentUser) return;
+
+            try {
+                // Convert to base64
+                const reader = new FileReader();
+                reader.readAsDataURL(audioBlob);
+                reader.onloadend = async () => {
+                    const base64Audio = reader.result;
+
+                    await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            query: `
+                                mutation SendMessage($input: SendMessageInput!) {
+                                    sendMessage(input: $input) {
+                                        id
+                                    }
+                                }
+                            `,
+                            variables: {
+                                input: {
+                                    content: 'Voice message',
+                                    userId: currentUser.id,
+                                    isVoice: true,
+                                    voiceData: base64Audio
+                                }
+                            }
+                        })
+                    });
+                };
+            } catch (error) {
+                console.error('Error sending voice message:', error);
+                alert('Failed to send voice message');
+            }
+        }
+
+        // Handle Enter Key
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendTextMessage();
+            }
+        }
+
+        // Update Status
+        function updateStatus(connected) {
+            const statusElement = document.getElementById('status');
+            if (connected) {
+                statusElement.innerHTML = '<span class="connected">● Connected</span>';
+            } else {
+                statusElement.innerHTML = '<span class="disconnected">● Disconnected</span>';
+            }
+        }
+
+        // Fix untuk mobile keyboard
+        if (window.innerWidth <= 768) {
+            const messageInput = document.getElementById('messageInput');
+            
+            // Scroll ke bawah saat keyboard muncul
+            if (messageInput) {
+                messageInput.addEventListener('focus', function() {
+                    setTimeout(() => {
+                        const container = document.getElementById('messagesContainer');
+                        if (container) {
+                            container.scrollTop = container.scrollHeight;
+                        }
+                        // Scroll input into view
+                        this.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 300);
+                });
+
+                // Prevent zoom on iOS
+                messageInput.addEventListener('touchstart', function(e) {
+                    const viewport = document.querySelector('meta[name=viewport]');
+                    viewport.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+                });
+            }
+        }
+
+        // Initialize
+        loadUsers();
+    </script>
+</body>
+</html>

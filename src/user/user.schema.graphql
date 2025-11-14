@@ -1,0 +1,15 @@
+type User {
+    id: ID!
+    email: String!
+    password: String!
+    age: Int!
+}
+
+type Query {
+    users: [User]
+    user(id: Int!): User
+}
+
+type Mutation {
+    createUser(email: String!, password: String!, age Int!): User
+}
